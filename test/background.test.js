@@ -1,0 +1,58 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const src = fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf8');
+
+// Loads background.js with stubbed chrome/fetch; returns a function that sends one message.
+function worker(fetchImpl, stored = {}) {
+  let listener;
+  const calls = [];
+  const chrome = {
+    runtime: { onMessage: { addListener: (fn) => { listener = fn; } } },
+    storage: { sync: { get: async () => stored } },
+  };
+  const fetch = async (url, init) => { calls.push({ url, init }); return fetchImpl(); };
+  vm.runInNewContext(src, { chrome, fetch, JSON });
+  const send = (msg) => new Promise((resolve) => {
+    // JSON round-trip: like message passing, and drops the vm realm's prototypes for deepEqual.
+    const keepOpen = listener(msg, {}, (r) => resolve(JSON.parse(JSON.stringify(r))));
+    if (!keepOpen) resolve('not handled');
+  });
+  return { send, calls };
+}
+
+const reply = (status, body) => async () => new Response(body, { status });
+
+test('200 -> ok:true with data; posts word+sentence to default backend', async () => {
+  const data = { word: 'bank', meaning: 'bờ', partOfSpeech: 'noun', sentenceTranslation: 'x', cached: false };
+  const w = worker(reply(200, JSON.stringify(data)));
+  assert.deepEqual(await w.send({ type: 'translate', word: 'bank', sentence: 'the bank.' }), { ok: true, data });
+  assert.equal(w.calls[0].url, 'http://localhost:8080/api/translate');
+  assert.equal(w.calls[0].init.method, 'POST');
+  assert.deepEqual(JSON.parse(w.calls[0].init.body), { word: 'bank', sentence: 'the bank.' });
+});
+
+test('backendUrl from storage, trailing slash dropped', async () => {
+  const w = worker(reply(200, '{}'), { backendUrl: 'http://host:9000/' });
+  await w.send({ type: 'translate', word: 'a', sentence: 'a' });
+  assert.equal(w.calls[0].url, 'http://host:9000/api/translate');
+});
+
+test('non-2xx -> body.error, or "Server error" when body has none', async () => {
+  assert.deepEqual(await worker(reply(503, '{"error":"Gemini quota"}')).send({ type: 'translate' }),
+    { ok: false, error: 'Gemini quota' });
+  assert.deepEqual(await worker(reply(500, '<html>oops')).send({ type: 'translate' }),
+    { ok: false, error: 'Server error' });
+});
+
+test('network failure -> Vietnamese connection error', async () => {
+  const w = worker(async () => { throw new TypeError('Failed to fetch'); });
+  assert.deepEqual(await w.send({ type: 'translate' }), { ok: false, error: 'Không kết nối được backend' });
+});
+
+test('other message types are not handled', async () => {
+  assert.equal(await worker(reply(200, '{}')).send({ type: 'other' }), 'not handled');
+});

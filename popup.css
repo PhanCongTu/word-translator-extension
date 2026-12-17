@@ -1,0 +1,45 @@
+.popup {
+  box-sizing: border-box;
+  max-width: 360px;
+  min-width: 160px;
+  padding: 10px 12px;
+  background: #fff;
+  color: #1f2328;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.word {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.pos {
+  margin-left: 6px;
+  font-weight: 400;
+  font-style: italic;
+  color: #656d76;
+}
+
+.meaning {
+  font-size: 15px;
+}
+
+.sentence {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #eaeef2;
+  color: #444c56;
+}
+
+.status {
+  color: #656d76;
+}
+
+.error {
+  color: #cf222e;
+}
