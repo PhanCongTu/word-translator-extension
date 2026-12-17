@@ -15,7 +15,7 @@ function worker(fetchImpl, stored = {}) {
     storage: { sync: { get: async () => stored } },
   };
   const fetch = async (url, init) => { calls.push({ url, init }); return fetchImpl(); };
-  vm.runInNewContext(src, { chrome, fetch, JSON });
+  vm.runInNewContext(src, { chrome, fetch, JSON, AbortSignal });
   const send = (msg) => new Promise((resolve) => {
     // JSON round-trip: like message passing, and drops the vm realm's prototypes for deepEqual.
     const keepOpen = listener(msg, {}, (r) => resolve(JSON.parse(JSON.stringify(r))));
@@ -41,11 +41,32 @@ test('backendUrl from storage, trailing slash dropped', async () => {
   assert.equal(w.calls[0].url, 'http://host:9000/api/translate');
 });
 
-test('non-2xx -> body.error, or "Server error" when body has none', async () => {
-  assert.deepEqual(await worker(reply(503, '{"error":"Gemini quota"}')).send({ type: 'translate' }),
-    { ok: false, error: 'Gemini quota' });
-  assert.deepEqual(await worker(reply(500, '<html>oops')).send({ type: 'translate' }),
-    { ok: false, error: 'Server error' });
+test('backend statuses map to Vietnamese text; body.error (even non-string) is ignored', async () => {
+  const cases = [
+    [503, '{"error":"Gemini quota"}', 'Dịch vụ dịch đang bận, thử lại sau'],
+    [502, '{"error":"bad"}', 'Kết quả dịch không hợp lệ, thử lại sau'],
+    [400, '{"error":"blank"}', 'Từ hoặc câu không hợp lệ'],
+    [500, '<html>oops', 'Lỗi máy chủ'],
+    [404, '{"error":{"nested":1}}', 'Lỗi máy chủ'],
+    [503, '{"error":["x"]}', 'Dịch vụ dịch đang bận, thử lại sau'],
+  ];
+  for (const [status, body, error] of cases) {
+    assert.deepEqual(await worker(reply(status, body)).send({ type: 'translate' }), { ok: false, error });
+  }
+});
+
+test('2xx with unparseable body -> Lỗi máy chủ', async () => {
+  assert.deepEqual(await worker(reply(200, 'nope')).send({ type: 'translate' }), { ok: false, error: 'Lỗi máy chủ' });
+});
+
+test('fetch gets a 20 s abort signal; timeout/abort -> distinct message', async () => {
+  const w = worker(reply(200, '{}'));
+  await w.send({ type: 'translate' });
+  assert.ok(w.calls[0].init.signal instanceof AbortSignal);
+  for (const name of ['TimeoutError', 'AbortError']) {
+    const t = worker(async () => { throw Object.assign(new Error('x'), { name }); });
+    assert.deepEqual(await t.send({ type: 'translate' }), { ok: false, error: 'Quá thời gian chờ, thử lại sau' });
+  }
 });
 
 test('network failure -> Vietnamese connection error', async () => {

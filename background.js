@@ -1,4 +1,9 @@
 const DEFAULT_BACKEND = 'http://localhost:8080';
+const STATUS_ERRORS = {
+  503: 'Dịch vụ dịch đang bận, thử lại sau',
+  502: 'Kết quả dịch không hợp lệ, thử lại sau',
+  400: 'Từ hoặc câu không hợp lệ',
+};
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== 'translate') return false;
@@ -15,11 +20,14 @@ async function translate(word, sentence) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ word, sentence }),
+      signal: AbortSignal.timeout(20000),
     });
-  } catch {
-    return { ok: false, error: 'Không kết nối được backend' };
+  } catch (e) {
+    const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+    return { ok: false, error: timedOut ? 'Quá thời gian chờ, thử lại sau' : 'Không kết nối được backend' };
   }
+  if (!res.ok) return { ok: false, error: STATUS_ERRORS[res.status] || 'Lỗi máy chủ' };
   const body = await res.json().catch(() => null);
-  if (!res.ok || !body) return { ok: false, error: body?.error || 'Server error' };
+  if (!body) return { ok: false, error: 'Lỗi máy chủ' };
   return { ok: true, data: body };
 }

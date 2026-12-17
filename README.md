@@ -36,5 +36,11 @@ node --test
 ## Limits
 
 - Word is capped at 64 chars and sentence at 1000 chars (`sentence.js`), matching the backend.
-- No request timeout.
+- Requests time out after 20 s (`Quá thời gian chờ, thử lại sau`).
+- Double-click is the only trigger; dragging a selection does nothing.
+- Iframes are not supported (`all_frames` is not set).
 - Sentences are split on ASCII terminators (`. ! ?`) and newlines only.
+
+## Privacy
+
+The sentence around any word you double-click, on any page, is sent to your backend, which forwards it to Google Gemini and stores it in Postgres. Do not use the extension on sensitive pages such as webmail or intranet.
