@@ -1,35 +1,127 @@
 # Word Translator - Chrome extension
 
-Manifest V3, plain JS, no build step. Click a word on any page to see its meaning, IPA and part of speech in the context of its sentence.
+[Tiếng Việt](#tiếng-việt) | [English](#english)
 
-## Install
+## Tiếng Việt
 
-1. Start the backend (see the `backend` repo; default `http://localhost:8080`).
-2. Open `chrome://extensions`, enable Developer mode, click "Load unpacked" and pick this folder.
-3. Reload open tabs, then hover a word (light blue frame) and click it: the frame turns darker and a small tip above the word shows its meaning, part of speech and IPA. Both stay until you click the word again. The lines of that paragraph are spread meanwhile so the tip does not cover other text. While the pointer is on a clicked word, the full popup shows in the top-right corner of the page, adding the word's other meanings, the word family and the prepositions it goes with. Each part of speech has its own colour.
+### Giới thiệu
 
-## Backend URL
+Word Translator giúp người học ngoại ngữ tra từ ngay trên trang web đang đọc: click vào một từ để xem nghĩa **đúng với câu chứa từ đó**, kèm loại từ, phiên âm IPA, các nghĩa khác, họ từ và giới từ đi kèm.
 
-Stored in `chrome.storage.sync` under `backendUrl`; default `http://localhost:8080`. Any other host must also be added to `host_permissions` in `manifest.json`, then reload the extension.
+Dự án gồm 3 repo đặt cạnh nhau: `extension` (repo này), `backend` (REST API gọi Google Gemini) và `db` (PostgreSQL, hiện đang tạm tắt ở backend).
 
-To set it: on `chrome://extensions` click "service worker" under this extension, and in its console run:
+Cách dùng:
+
+- **Di chuột vào một từ:** từ có khung xanh nhạt.
+- **Click vào từ:** khung đậm hơn, một nhãn nhỏ phía trên hiện loại từ, IPA và nghĩa. Các dòng của đoạn văn giãn ra để nhãn không che chữ. Click lần nữa để tắt.
+- **Di chuột vào từ đã click:** popup đầy đủ hiện ở góc trên bên phải, có thêm nghĩa khác, họ từ và giới từ đi kèm. Mỗi loại từ có một màu riêng.
+
+### Công nghệ
+
+- Chrome Extension Manifest V3
+- JavaScript và CSS thuần, không thư viện, không cần build
+- Test: trình chạy test có sẵn của Node.js (`node:test`)
+
+| File | Vai trò |
+|---|---|
+| `content.js` | Bắt hover/click, vẽ khung, nhãn và popup trên trang |
+| `sentence.js` | Các hàm thuần: tách từ, tách câu, xếp vị trí nhãn |
+| `background.js` | Service worker gọi backend |
+| `popup.css` | Giao diện nhãn và popup |
+| `preview.html` | Trang xem thử với dữ liệu mẫu |
+
+### Cách chạy
+
+1. Chạy backend theo README của repo `backend` (mặc định `http://localhost:8080`).
+2. Mở `chrome://extensions`, bật Developer mode, bấm "Load unpacked" và chọn thư mục này.
+3. Tải lại các tab đang mở rồi click vào một từ.
+
+Sau khi sửa code, bấm nút tải lại của tiện ích trong `chrome://extensions`, rồi tải lại tab.
+
+**Xem thử không cần backend:** mở `preview.html` bằng Chrome, không cần cài tiện ích.
+
+**Dùng backend khác:** thêm địa chỉ vào `host_permissions` trong `manifest.json`, tải lại tiện ích, rồi bấm "service worker" của tiện ích trong `chrome://extensions` và chạy trong console:
 
 ```js
 chrome.storage.sync.set({ backendUrl: 'https://example.com' })
 ```
 
-## Message contract
+### Kiểm thử
 
-Content script -> service worker: `{ type: 'translate', word, sentence }`.
-Reply: `{ ok: true, data }` (data is the backend JSON: `word`, `meaning`, `partOfSpeech`, `ipa`, `otherMeanings`, `family`, `prepositions`, `cached`) or `{ ok: false, error }`. The service worker POSTs `{ word, sentence }` to `<backendUrl>/api/translate`.
+Cần có Node.js, không cần `npm install`. Chạy từ thư mục repo, không thêm tham số:
 
-## Preview
+```
+node --test
+```
 
-Open `preview.html` in Chrome to see the popups with sample data, without the backend or installing the extension.
+(`node --test test` bị lỗi trên Node 24.)
 
-## Tests
+Test tự động bao phủ `background.js` và `sentence.js`. Phần giao diện trong `content.js` kiểm tra bằng tay qua `preview.html`: thử hover, click, click lại, và click từ "error" để xem trạng thái lỗi.
 
-From the repo root, with no argument:
+### Giao tiếp giữa các phần
+
+Content script gửi cho service worker `{ type: 'translate', word, sentence }`. Service worker gọi `POST <backendUrl>/api/translate` với `{ word, sentence }` rồi trả về `{ ok: true, data }` (JSON của backend) hoặc `{ ok: false, error }`.
+
+### Giới hạn
+
+- Từ tối đa 64 ký tự, câu tối đa 1000 ký tự (`sentence.js`), khớp với backend.
+- Request hết hạn sau 20 giây.
+- Bỏ qua từ trong liên kết, nút, ô nhập, vùng soạn thảo và mọi chỗ có con trỏ dạng bàn tay, để chúng hoạt động bình thường.
+- Từ có gạch nối được tính là nhiều từ; từ bị chia bởi thẻ HTML (`<b>b</b>ank`) được tính theo từng phần.
+- Chưa hỗ trợ shadow DOM và iframe.
+- Câu chỉ được tách theo `. ! ?` và xuống dòng.
+
+### Quyền riêng tư
+
+Câu chứa từ bạn click được gửi tới backend, rồi tới Google Gemini. Khi DB của backend được bật lại, câu đó còn được lưu trong Postgres. Không nên dùng tiện ích trên trang nhạy cảm như webmail hay mạng nội bộ.
+
+## English
+
+### About
+
+Word Translator helps language learners look words up on the page they are reading: click a word to see the meaning **that fits its sentence**, with its part of speech, IPA, other meanings, word family and prepositions.
+
+The project has 3 repos, checked out side by side: `extension` (this repo), `backend` (REST API that calls Google Gemini) and `db` (PostgreSQL, currently disabled in the backend).
+
+How to use it:
+
+- **Hover a word:** it gets a light blue frame.
+- **Click it:** the frame turns darker and a small tip above the word shows its part of speech, IPA and meaning. The lines of the paragraph spread so the tip does not cover text. Click again to dismiss.
+- **Hover a clicked word:** the full popup shows in the top-right corner, adding other meanings, the word family and prepositions. Each part of speech has its own colour.
+
+### Tech stack
+
+- Chrome Extension Manifest V3
+- Plain JavaScript and CSS, no libraries, no build step
+- Tests: Node.js built-in test runner (`node:test`)
+
+| File | Role |
+|---|---|
+| `content.js` | Handles hover/click, draws frames, tips and the popup on the page |
+| `sentence.js` | Pure helpers: find the word, extract the sentence, position tips |
+| `background.js` | Service worker that calls the backend |
+| `popup.css` | Styles for the tips and popup |
+| `preview.html` | Preview page with sample data |
+
+### Run
+
+1. Start the backend as described in the `backend` README (default `http://localhost:8080`).
+2. Open `chrome://extensions`, enable Developer mode, click "Load unpacked" and pick this folder.
+3. Reload open tabs, then click a word.
+
+After changing the code, press the extension's reload button on `chrome://extensions`, then reload the tab.
+
+**Preview without the backend:** open `preview.html` in Chrome; the extension does not need to be installed.
+
+**Use another backend:** add its address to `host_permissions` in `manifest.json` and reload the extension, then click "service worker" under it on `chrome://extensions` and run this in the console:
+
+```js
+chrome.storage.sync.set({ backendUrl: 'https://example.com' })
+```
+
+### Test
+
+You need Node.js; no `npm install`. Run from the repo root, with no argument:
 
 ```
 node --test
@@ -37,16 +129,21 @@ node --test
 
 (`node --test test` fails on Node 24.)
 
-## Limits
+The automated tests cover `background.js` and `sentence.js`. Check the UI in `content.js` by hand with `preview.html`: hover, click, click again, and click the word "error" to see the error state.
 
-- Word is capped at 64 chars and sentence at 1000 chars (`sentence.js`), matching the backend.
-- Requests time out after 20 s (`Quá thời gian chờ, thử lại sau`).
+### Message contract
+
+The content script sends the service worker `{ type: 'translate', word, sentence }`. The service worker calls `POST <backendUrl>/api/translate` with `{ word, sentence }` and replies `{ ok: true, data }` (the backend JSON) or `{ ok: false, error }`.
+
+### Limits
+
+- Words are capped at 64 chars and sentences at 1000 chars (`sentence.js`), matching the backend.
+- Requests time out after 20 s.
 - Words in links, buttons, inputs, editable text and anything with a pointer cursor are ignored, so those keep working normally.
 - Hyphenated words count as separate words; a word split across tags (`<b>b</b>ank`) is seen as its parts.
-- Text inside a page's shadow DOM is not supported.
-- Iframes are not supported (`all_frames` is not set).
-- Sentences are split on ASCII terminators (`. ! ?`) and newlines only.
+- Shadow DOM and iframes are not supported.
+- Sentences are split on `. ! ?` and newlines only.
 
-## Privacy
+### Privacy
 
-The sentence around any word you click, on any page, is sent to your backend, which forwards it to Google Gemini and stores it in Postgres. Do not use the extension on sensitive pages such as webmail or intranet.
+The sentence around any word you click is sent to your backend, which forwards it to Google Gemini. Once the backend's database is enabled again, the sentence is also stored in Postgres. Do not use the extension on sensitive pages such as webmail or an intranet.
