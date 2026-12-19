@@ -1,50 +1,181 @@
-// Double-click a word -> popup with its translation in the sentence's context.
-// extractSentence / pickWord come from sentence.js (listed first in the manifest).
+// Hover a word -> light frame; click it -> darker frame plus a small tip above it, both staying
+// until the word is clicked again. Hovering a clicked word shows the full popup in the corner.
+// extractSentence / wordAt / posLabel / spreadRow come from sentence.js (listed first in the manifest).
 (() => {
-  let host, box, anchorRect;
-  let seq = 0; // bumped on every show/hide; a response whose id != seq is stale
+  const TIP_SPACE = 26; // .tip height in popup.css (24px) + 2px for the frame's edge
+  let host, popup, hoverFrame;
+  let mouse = null; // last pointer position {x, y}, null when outside the page
+  let queued = false;
+  let hovered = null; // pinned entry under the pointer; the popup shows it
+  const pinned = new Map(); // Range of a clicked word -> { word, block, frame, tip, res }; no res = loading
+  const spaced = new Map(); // block whose lines we spread -> { count of pinned words, restore() }
 
-  document.addEventListener('dblclick', onDblClick);
-  document.addEventListener('mousedown', (e) => {
-    if (host && !e.composedPath().includes(host)) hide();
-  }, true);
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hide();
-  }, true);
+  document.addEventListener('mousemove', (e) => { mouse = { x: e.clientX, y: e.clientY }; queueUpdate(); }, true);
+  document.documentElement.addEventListener('mouseleave', () => { mouse = null; queueUpdate(); });
+  document.addEventListener('scroll', queueUpdate, true); // capture: also catches inner scrollers
+  window.addEventListener('resize', queueUpdate);
+  document.addEventListener('click', onClick, true);
 
-  async function onDblClick(e) {
-    if (!chrome.runtime?.id) return; // extension reloaded: this orphaned script stays quiet
-    const path = e.composedPath();
-    if ((host && path.includes(host)) || isEditable(path[0])) return;
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
-    const range = sel.getRangeAt(0);
-    if (isEditable(range.startContainer)) return;
-    const picked = pickWord(range.toString());
-    if (!picked) return;
-    const block = blockOf(range.startContainer);
-    if (!block) return;
+  function queueUpdate() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; updateFrames(); });
+  }
 
-    // Selection offsets are relative to its text node; measure from the block start instead.
+  function updateFrames() {
+    for (const [range, entry] of pinned) {
+      if (range.collapsed || !range.startContainer.isConnected) unpin(range); // the page removed the word
+      else placeFrame(entry.frame, range);
+    }
+    placeTips();
+    const range = mouse && wordRangeAt(mouse.x, mouse.y);
+    const entry = range && pinned.get(pinnedLike(range));
+    if (range && !entry) {
+      ensureHost();
+      placeFrame(hoverFrame, range);
+    } else if (hoverFrame) hoverFrame.hidden = true;
+    setHovered(entry || null);
+  }
+
+  function setHovered(entry) {
+    if (entry === hovered) return;
+    hovered?.tip.classList.remove('active');
+    hovered = entry;
+    hovered?.tip.classList.add('active'); // on top of neighbouring tips
+    if (hovered) renderPopup(hovered);
+    popup.hidden = !hovered;
+  }
+
+  function unpin(range) {
+    const { block, frame, tip } = pinned.get(range);
+    frame.remove();
+    tip.remove();
+    pinned.delete(range);
+    const space = spaced.get(block);
+    if (space && --space.count === 0) {
+      spaced.delete(block);
+      keepInPlace(range, space.restore);
+    }
+  }
+
+  // Spread the lines of the word's block so the tip fits between two lines instead of covering text.
+  // Only inline styles change: adding nodes inside the text would break pages that manage their own DOM.
+  function makeRoom(range, block) {
+    const space = spaced.get(block);
+    if (space) return void space.count++;
+    if (block === document.body) return; // loose text: would respace the whole page
+    const css = getComputedStyle(block);
+    const lineHeight = Math.ceil(range.getBoundingClientRect().height) + TIP_SPACE;
+    if (parseFloat(css.lineHeight) >= lineHeight) return;
+    const props = {
+      'line-height': `${lineHeight}px`,
+      'padding-top': `${parseFloat(css.paddingTop) + TIP_SPACE / 2}px`, // a first line only gets half the extra
+    };
+    const old = Object.keys(props).map((p) => [p, block.style.getPropertyValue(p), block.style.getPropertyPriority(p)]);
+    const hadStyle = block.hasAttribute('style');
+    const restore = () => {
+      for (const [p, value, priority] of old) block.style.setProperty(p, value, priority);
+      if (!hadStyle && !block.getAttribute('style')) block.removeAttribute('style');
+    };
+    keepInPlace(range, () => {
+      for (const p in props) block.style.setProperty(p, props[p], 'important');
+    }, TIP_SPACE + 2); // at the top edge, leave room for the tip to be seen
+    // Fixed-height box: the word's bottom edge got pushed out of sight, so leave the text as it was.
+    const r = range.getBoundingClientRect();
+    if (isClipped(range.startContainer.parentElement, new DOMRect(r.left, r.bottom - 1, r.width, 1))) keepInPlace(range, restore);
+    else spaced.set(block, { count: 1, restore });
+  }
+
+  // Run a layout change, then scroll so the word stays under the pointer (but not above minTop).
+  function keepInPlace(range, change, minTop = -Infinity) {
+    const before = Math.max(minTop, range.getBoundingClientRect().top);
+    change();
+    if (range.collapsed || !range.startContainer.isConnected) return;
+    for (let p = range.startContainer.parentElement; p; p = p.parentElement) {
+      const moved = range.getBoundingClientRect().top - before;
+      if (Math.abs(moved) < 1) return;
+      if (p === document.scrollingElement || /^(auto|scroll)$/.test(getComputedStyle(p).overflowY)) {
+        p.scrollBy({ top: moved, behavior: 'instant' });
+      }
+    }
+  }
+
+  function onClick(e) {
+    // detail: 0 = keyboard/scripted click, 2+ = double-click (would toggle straight back off).
+    if (e.detail !== 1 || !window.getSelection().isCollapsed) return; // not collapsed: end of a drag-select
+    const range = wordRangeAt(e.clientX, e.clientY);
+    if (!range) return;
+    const old = pinnedLike(range);
+    if (old) unpin(old);
+    else {
+      ensureHost();
+      const entry = { word: range.toString(), block: blockOf(range.startContainer), frame: el('div', 'frame pinned'), tip: el('div', 'tip') };
+      entry.tip.setAttribute('role', 'status');
+      host.shadow.append(entry.frame, entry.tip);
+      pinned.set(range, entry);
+      makeRoom(range, entry.block);
+      renderTip(entry);
+      translate(range, entry);
+    }
+    updateFrames();
+  }
+
+  async function translate(range, entry) {
+    const { word, block } = entry;
+    // Range offsets are relative to its text node; measure from the block start instead.
     const before = document.createRange();
     before.setStart(block, 0);
     before.setEnd(range.startContainer, range.startOffset);
-    const start = before.toString().length + picked.offset;
+    const start = before.toString().length;
     let text = block.textContent;
     // Source newlines in normal HTML are just spaces; only preformatted text keeps line breaks.
     if (!/^(pre|break-spaces)/.test(getComputedStyle(block).whiteSpace)) text = text.replace(/\n/g, ' ');
-    const sentence = extractSentence(text, start, start + picked.word.length);
+    const sentence = extractSentence(text, start, start + word.length);
 
-    const id = ++seq;
-    anchorRect = range.getBoundingClientRect();
-    show();
-    render(picked.word);
     let res;
     try {
-      res = await chrome.runtime.sendMessage({ type: 'translate', word: picked.word, sentence });
+      res = await chrome.runtime.sendMessage({ type: 'translate', word, sentence });
     } catch {} // context invalidated / worker gone: handled as an error below, never thrown into the page
-    res ??= { ok: false, error: 'Lỗi extension, hãy tải lại trang' };
-    if (id === seq) render(picked.word, res);
+    entry.res = res ?? { ok: false, error: 'Lỗi extension, hãy tải lại trang' };
+    renderTip(entry);
+    if (entry === hovered) renderPopup(entry);
+    updateFrames(); // the tip changed width
+  }
+
+  // Range of the translatable word under a viewport point, or null.
+  function wordRangeAt(x, y) {
+    if (!chrome.runtime?.id) return null; // extension reloaded: this orphaned script stays quiet
+    const target = document.elementFromPoint(x, y);
+    if (!target || isEditable(target) || isInteractive(target)) return null;
+    const caret = document.caretRangeFromPoint(x, y);
+    const node = caret?.startContainer;
+    if (node?.nodeType !== Node.TEXT_NODE) return null;
+    // Over the right half of the last letter the caret is already past the word: try one back.
+    for (const offset of [caret.startOffset, caret.startOffset - 1]) {
+      const picked = wordAt(node.data, offset);
+      if (!picked) continue;
+      const range = document.createRange();
+      range.setStart(node, picked.start);
+      range.setEnd(node, picked.start + picked.word.length);
+      // The caret snaps to the nearest text, so check that the pointer is really on the word.
+      for (const r of range.getClientRects()) {
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return range;
+      }
+    }
+    return null;
+  }
+
+  function pinnedLike(range) {
+    for (const p of pinned.keys()) {
+      if (p.startContainer === range.startContainer && p.startOffset === range.startOffset) return p;
+    }
+    return null;
+  }
+
+  // Clicking these already does something; translating too would navigate away or submit.
+  function isInteractive(target) {
+    return !!target.closest('a, button, select, label, summary, [role="button"], [role="link"]')
+      || getComputedStyle(target).cursor === 'pointer';
   }
 
   function isEditable(node) {
@@ -62,43 +193,68 @@
     return el;
   }
 
-  function show() {
+  function ensureHost() {
     if (!host) {
       host = document.createElement('word-translator-popup');
       // Inline style beats page rules on the host; inside, the shadow root isolates our CSS.
-      host.style.cssText = 'all:initial;position:absolute;z-index:2147483647;visibility:hidden';
-      const shadow = host.attachShadow({ mode: 'closed' });
+      host.style.cssText = 'all:initial;position:absolute;top:0;left:0;z-index:2147483647;visibility:hidden';
+      host.shadow = host.attachShadow({ mode: 'closed' });
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = chrome.runtime.getURL('popup.css');
-      link.onload = link.onerror = () => { host.style.visibility = ''; place(); };
-      box = document.createElement('div');
-      box.className = 'popup';
-      box.setAttribute('role', 'status');
-      shadow.append(link, box);
+      link.onload = link.onerror = () => { host.style.visibility = ''; updateFrames(); };
+      hoverFrame = el('div', 'frame');
+      hoverFrame.hidden = true;
+      popup = el('div', 'popup');
+      popup.hidden = true;
+      host.shadow.append(link, hoverFrame, popup);
     }
     if (!host.isConnected) document.documentElement.append(host);
-    host.style.display = '';
   }
 
-  function hide() {
-    seq++;
-    if (host) host.style.display = 'none';
+  // Loading or error line, or null when the translation is there.
+  function statusLine({ res }) {
+    if (!res) return el('div', 'status', 'Đang dịch…');
+    return res.ok ? null : el('div', 'error', res.error || 'Server error');
   }
 
-  // res undefined = loading; {ok:true,data} = result; {ok:false,error} = error.
-  function render(word, res) {
-    const head = el('div', 'word', word);
-    box.replaceChildren(head);
-    if (!res) {
-      box.append(el('div', 'status', 'Đang dịch…'));
-    } else if (res.ok) {
-      head.append(el('span', 'pos', res.data.partOfSpeech));
-      box.append(el('div', 'meaning', res.data.meaning), el('div', 'sentence', res.data.sentenceTranslation));
-    } else {
-      box.append(el('div', 'error', res.error || 'Server error'));
+  function renderTip(entry) {
+    const status = statusLine(entry);
+    if (status) return entry.tip.replaceChildren(status);
+    entry.tip.replaceChildren(...details(entry.res.data));
+  }
+
+  function renderPopup(entry) {
+    const status = statusLine(entry);
+    if (status) return popup.replaceChildren(el('div', 'word', entry.word), status);
+    const { otherMeanings, family, prepositions, ...main } = entry.res.data;
+    popup.replaceChildren(item({ ...main, word: entry.word }));
+    const sections = [['Nghĩa khác', otherMeanings], ['Họ từ', family], ['Giới từ đi kèm', prepositions]];
+    for (const [title, items] of sections) {
+      if (items?.length) popup.append(el('div', 'title', title), ...items.map(item));
     }
-    place();
+  }
+
+  // "word" in its part of speech's colour, then the same details as the tip.
+  function item(data) {
+    const e = el('div', 'item');
+    e.append(el('span', `word ${posClass(data.partOfSpeech)}`, data.word), ' ', ...details(data));
+    return e;
+  }
+
+  // (n) /ipa/ meaning, leaving out what is missing.
+  function details({ meaning, partOfSpeech, ipa }) {
+    const pos = posLabel(partOfSpeech);
+    return [
+      ...(pos ? [el('span', `pos ${posClass(partOfSpeech)}`, pos), ' '] : []),
+      ...(ipa ? [el('span', 'ipa', ipa), ' '] : []),
+      el('span', 'meaning', meaning),
+    ];
+  }
+
+  // Colour class from popup.css, e.g. "pos-adj".
+  function posClass(partOfSpeech) {
+    return `pos-${posLabel(partOfSpeech).slice(1, -1) || 'other'}`;
   }
 
   function el(tag, cls, text) {
@@ -108,17 +264,54 @@
     return e;
   }
 
-  // position:absolute in document coordinates so the popup scrolls with the word;
-  // below the word, flipped above if it would leave the viewport, clamped horizontally.
-  function place() {
-    const gap = 6, margin = 8;
-    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-    host.style.left = '0px'; // shrink-to-fit width depends on left; measure at full width
-    const w = box.offsetWidth, h = box.offsetHeight;
-    const left = Math.max(margin, Math.min(anchorRect.left, vw - w - margin));
-    let top = anchorRect.bottom + gap;
-    if (top + h > vh - margin && anchorRect.top - gap - h >= margin) top = anchorRect.top - gap - h;
-    host.style.left = `${left + window.scrollX}px`;
-    host.style.top = `${top + window.scrollY}px`;
+  // Document coordinates, so frames follow normal page scrolling without any script.
+  function placeFrame(frame, range) {
+    const r = range.getBoundingClientRect();
+    frame.hidden = isClipped(range.startContainer.parentElement, r);
+    const pad = 2;
+    frame.style.left = `${r.left + window.scrollX - pad}px`;
+    frame.style.top = `${r.top + window.scrollY - pad}px`;
+    frame.style.width = `${r.width + 2 * pad}px`;
+    frame.style.height = `${r.height + 2 * pad}px`;
+  }
+
+  // Above the word; below it only when the word is at the very top of the document.
+  // Tips on the same line are moved sideways so they sit next to each other.
+  function placeTips() {
+    const margin = 8, gap = 4;
+    const max = document.documentElement.clientWidth - margin;
+    const tips = [];
+    for (const [range, { frame, tip }] of pinned) {
+      tip.hidden = frame.hidden;
+      if (tip.hidden) continue;
+      const r = range.getBoundingClientRect();
+      let top = r.top + window.scrollY - TIP_SPACE;
+      if (top < 0) top = r.bottom + window.scrollY + 2;
+      tip.style.top = `${top}px`;
+      tip.style.maxWidth = ''; // undo an earlier shrink before measuring
+      tips.push({ tip, top, want: r.left });
+    }
+    tips.sort((a, b) => a.top - b.top);
+    while (tips.length) {
+      const next = tips.findIndex((t) => t.top - tips[0].top >= TIP_SPACE - 2); // first tip of a lower line
+      const row = tips.splice(0, next < 0 ? tips.length : next).sort((a, b) => a.want - b.want);
+      const room = max - margin - gap * (row.length - 1);
+      if (row.reduce((sum, t) => sum + t.tip.offsetWidth, 0) > room) {
+        for (const t of row) t.tip.style.maxWidth = `${Math.floor(room / row.length)}px`;
+      }
+      for (const t of row) t.width = t.tip.offsetWidth;
+      spreadRow(row, margin, max, gap).forEach((left, i) => { row[i].tip.style.left = `${left + window.scrollX}px`; });
+    }
+  }
+
+  // True when the word is not rendered or is scrolled out of an inner scroll container.
+  function isClipped(node, r) {
+    if (!r.width) return true;
+    for (let p = node; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      if (getComputedStyle(p).overflowY === 'visible' || !p.clientHeight) continue;
+      const c = p.getBoundingClientRect();
+      if (r.bottom <= c.top || r.top >= c.bottom || r.right <= c.left || r.left >= c.right) return true;
+    }
+    return false;
   }
 })();

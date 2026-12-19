@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Open this file in Chrome to see the popups: it runs the real content.js with sample data, no backend needed. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Xem thử popup - Word Translator</title>
+<style>
+  body { max-width: 640px; margin: 120px 40px; font: 20px/1.6 system-ui, sans-serif; color: #1f2328; }
+  .hint { font-size: 15px; color: #57606a; }
+</style>
+</head>
+<body>
+<p class="hint">Di chuột vào một từ, click để chọn, click lại để tắt. Các từ có dữ liệu mẫu:
+bank (nhiều nghĩa), depend, different, pathogens, produce, record. Từ "error" cho xem lúc bị lỗi.</p>
+<p lang="en">They sat on the bank of the river. Plants depend on water, but each species is different from the others. Some microbes suppress pathogens,
+produce important molecules, and live in a community. Scientists record every error they find.</p>
+
+<script>
+  const w = (word, partOfSpeech, ipa, meaning) => ({ word, partOfSpeech, ipa, meaning });
+  const SAMPLES = {
+    bank: { ...w('bank', 'noun', '/bæŋk/', 'bờ sông'), otherMeanings: [
+      w('bank', 'noun', '/bæŋk/', 'ngân hàng'), w('bank', 'noun', '/bæŋk/', 'kho lưu trữ (máu, dữ liệu)'),
+      w('bank', 'verb', '/bæŋk/', 'gửi tiền vào ngân hàng'),
+    ], family: [
+      w('banker', 'noun', '/ˈbæŋkə(r)/', 'chủ ngân hàng'), w('banking', 'noun', '/ˈbæŋkɪŋ/', 'ngành ngân hàng'),
+    ], prepositions: [w('bank on', 'preposition', '/ˈbæŋk ɒn/', 'trông cậy vào')] },
+    depend: { ...w('depend', 'verb', '/dɪˈpɛnd/', 'phụ thuộc vào'), family: [
+      w('dependence', 'noun', '/dɪˈpɛndəns/', 'sự phụ thuộc'), w('dependent', 'adjective', '/dɪˈpɛndənt/', 'dựa vào, phụ thuộc'),
+      w('dependable', 'adjective', '/dɪˈpɛndəbl/', 'đáng tin cậy'), w('dependably', 'adverb', '/dɪˈpɛndəbli/', 'một cách đáng tin cậy'),
+    ], prepositions: [
+      w('depend on', 'preposition', '/dɪˈpɛnd ɒn/', 'phụ thuộc vào'), w('depend upon', 'preposition', '/dɪˈpɛnd əˈpɒn/', 'phụ thuộc vào'),
+    ] },
+    different: { ...w('different', 'adjective', '/ˈdɪf.ər.ənt/', 'khác, khác biệt'), family: [
+      w('difference', 'noun', '/ˈdɪf.ər.əns/', 'sự khác biệt'), w('differ', 'verb', '/ˈdɪf.ər/', 'khác nhau'),
+      w('differently', 'adverb', '/ˈdɪf.ər.ənt.li/', 'một cách khác biệt'),
+    ], prepositions: [w('different from', 'preposition', '/ˈdɪf.ər.ənt frɒm/', 'khác với')] },
+    pathogens: { ...w('pathogens', 'noun', '/ˈpæθədʒənz/', 'tác nhân gây bệnh'), family: [
+      w('pathogenic', 'adjective', '/ˌpæθəˈdʒɛnɪk/', 'gây bệnh'),
+    ], prepositions: [] },
+    produce: { ...w('produce', 'verb', '/prəˈduːs/', 'tạo ra, sản xuất'), family: [
+      w('production', 'noun', '/prəˈdʌkʃn/', 'sự sản xuất'), w('product', 'noun', '/ˈprɒdʌkt/', 'sản phẩm'),
+      w('productive', 'adjective', '/prəˈdʌktɪv/', 'năng suất, hiệu quả'),
+    ], prepositions: [] },
+    record: { ...w('record', 'verb', '/rɪˈkɔːd/', 'ghi lại'), family: [
+      w('recording', 'noun', '/rɪˈkɔːdɪŋ/', 'bản ghi âm'), w('recorder', 'noun', '/rɪˈkɔːdər/', 'máy ghi âm'),
+    ], prepositions: [] },
+  };
+  // Stand-in for the extension API that content.js uses.
+  window.chrome = { runtime: {
+    id: 'preview',
+    getURL: (file) => file,
+    sendMessage: async ({ word }) => {
+      await new Promise((resolve) => setTimeout(resolve, 600)); // long enough to see the loading state
+      if (word === 'error') return { ok: false, error: 'Dịch vụ dịch đang bận, thử lại sau' };
+      return { ok: true, data: SAMPLES[word.toLowerCase()] ?? w(word, 'other', '', '(chưa có dữ liệu mẫu)') };
+    },
+  } };
+</script>
+<script src="sentence.js"></script>
+<script src="content.js"></script>
+</body>
+</html>

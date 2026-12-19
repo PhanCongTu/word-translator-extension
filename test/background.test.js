@@ -27,7 +27,7 @@ function worker(fetchImpl, stored = {}) {
 const reply = (status, body) => async () => new Response(body, { status });
 
 test('200 -> ok:true with data; posts word+sentence to default backend', async () => {
-  const data = { word: 'bank', meaning: 'bờ', partOfSpeech: 'noun', sentenceTranslation: 'x', cached: false };
+  const data = { word: 'bank', meaning: 'bờ', partOfSpeech: 'noun', otherMeanings: [], family: [], prepositions: [], cached: false };
   const w = worker(reply(200, JSON.stringify(data)));
   assert.deepEqual(await w.send({ type: 'translate', word: 'bank', sentence: 'the bank.' }), { ok: true, data });
   assert.equal(w.calls[0].url, 'http://localhost:8080/api/translate');

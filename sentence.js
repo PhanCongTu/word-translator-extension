@@ -33,11 +33,54 @@ function extractSentence(text, start, end) {
 }
 
 // Raw selection -> {word, offset of word in raw} or null when it is not one word.
-// Double-click on Windows selects the trailing space; edge punctuation is dropped too.
+// Edge spaces and punctuation are dropped.
 function pickWord(raw) {
   const [, lead, word] = /^([^\p{L}\p{N}\p{M}]*)(.*?)[^\p{L}\p{N}\p{M}]*$/su.exec(raw);
   if (!word || word.length > MAX_WORD || /\s/.test(word)) return null;
   return { word, offset: lead.length };
 }
 
-if (typeof module !== 'undefined') module.exports = { extractSentence, pickWord };
+const SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+// Word covering text[offset] -> {word, start} or null.
+function wordAt(text, offset) {
+  const seg = SEGMENTER.segment(text).containing(offset);
+  const picked = seg?.isWordLike ? pickWord(seg.segment) : null;
+  return picked && { word: picked.word, start: seg.index + picked.offset };
+}
+
+const POS = {
+  noun: 'n', verb: 'v', adjective: 'adj', adverb: 'adv', pronoun: 'pron', preposition: 'prep',
+  conjunction: 'conj', determiner: 'det', interjection: 'interj', numeral: 'num',
+};
+
+// Backend partOfSpeech -> "(n)", "(v)"...; '' for "other" or anything unknown.
+function posLabel(pos) {
+  const short = POS[pos];
+  return short ? `(${short})` : '';
+}
+
+// Left edges for boxes { want, width } (sorted by want) so that none overlap, each as close to its
+// wanted left edge as possible, all inside [min, max]. Touching boxes move as one group.
+function spreadRow(boxes, min, max, gap) {
+  const groups = [];
+  for (const { want, width } of boxes) {
+    let g = { sum: want, offsets: [0], width };
+    for (;;) {
+      g.left = Math.max(min, Math.min(g.sum / g.offsets.length, max - g.width));
+      const prev = groups.at(-1);
+      if (!prev || prev.left + prev.width + gap <= g.left) break;
+      groups.pop();
+      const shift = prev.width + gap;
+      g = {
+        sum: prev.sum + g.sum - shift * g.offsets.length,
+        offsets: [...prev.offsets, ...g.offsets.map((o) => o + shift)],
+        width: shift + g.width,
+      };
+    }
+    groups.push(g);
+  }
+  return groups.flatMap((g) => g.offsets.map((o) => g.left + o));
+}
+
+if (typeof module !== 'undefined') module.exports = { extractSentence, pickWord, wordAt, posLabel, spreadRow };

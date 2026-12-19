@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { extractSentence, pickWord } = require('../sentence.js');
+const { extractSentence, pickWord, wordAt, posLabel, spreadRow } = require('../sentence.js');
 
 // Calls extractSentence for the first occurrence of `word` in `text`.
 function around(text, word, from = 0) {
@@ -83,4 +83,32 @@ test('pickWord rejects empty, whitespace, punctuation-only, multi-word and > 64 
   assert.equal(pickWord('two words'), null);
   assert.equal(pickWord('a'.repeat(65)), null);
   assert.deepEqual(pickWord('a'.repeat(64)), { word: 'a'.repeat(64), offset: 0 });
+});
+
+test('wordAt finds the word covering an offset', () => {
+  const text = "Hi, don't go to the École.";
+  assert.deepEqual(wordAt(text, 0), { word: 'Hi', start: 0 });
+  assert.deepEqual(wordAt(text, 6), { word: "don't", start: 4 });
+  assert.deepEqual(wordAt(text, 22), { word: 'École', start: 20 });
+});
+
+test('wordAt is null on spaces, punctuation and out-of-range offsets', () => {
+  for (const offset of [-1, 2, 3, 7, 99]) assert.equal(wordAt('Hi, you', offset), null);
+});
+
+test('posLabel abbreviates known parts of speech only', () => {
+  assert.equal(posLabel('noun'), '(n)');
+  assert.equal(posLabel('verb'), '(v)');
+  assert.equal(posLabel('adjective'), '(adj)');
+  assert.equal(posLabel('other'), '');
+  assert.equal(posLabel(undefined), '');
+});
+
+test('spreadRow keeps boxes that fit and spreads overlapping ones evenly', () => {
+  const box = (want, width = 100) => ({ want, width });
+  assert.deepEqual(spreadRow([box(50), box(300)], 0, 1000, 4), [50, 300]);
+  assert.deepEqual(spreadRow([box(200), box(260)], 0, 1000, 4), [178, 282]); // each moves by 22
+  assert.deepEqual(spreadRow([box(10), box(20), box(500)], 8, 1000, 4), [8, 112, 500]); // left edge
+  assert.deepEqual(spreadRow([box(850), box(950)], 0, 1000, 4), [796, 900]); // right edge
+  assert.deepEqual(spreadRow([box(100), box(210), box(215)], 0, 1000, 4), [71, 175, 279]); // pushes the first one too
 });
