@@ -43,8 +43,10 @@ Sau khi sửa code, bấm nút tải lại của tiện ích trong `chrome://ext
 **Dùng backend khác:** thêm địa chỉ vào `host_permissions` trong `manifest.json`, tải lại tiện ích, rồi bấm "service worker" của tiện ích trong `chrome://extensions` và chạy trong console:
 
 ```js
-chrome.storage.sync.set({ backendUrl: 'https://example.com' })
+chrome.storage.sync.set({ backendUrl: 'https://example.com', apiSecret: '...' })
 ```
+
+`apiSecret` phải trùng với `API_SECRET` của backend; bỏ đi nếu backend không đặt mã.
 
 ### Kiểm thử
 
@@ -116,8 +118,10 @@ After changing the code, press the extension's reload button on `chrome://extens
 **Use another backend:** add its address to `host_permissions` in `manifest.json` and reload the extension, then click "service worker" under it on `chrome://extensions` and run this in the console:
 
 ```js
-chrome.storage.sync.set({ backendUrl: 'https://example.com' })
+chrome.storage.sync.set({ backendUrl: 'https://example.com', apiSecret: '...' })
 ```
+
+`apiSecret` must match the backend's `API_SECRET`; leave it out if the backend has none.
 
 ### Test
 

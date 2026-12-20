@@ -2,6 +2,7 @@ const DEFAULT_BACKEND = 'http://localhost:8080';
 const STATUS_ERRORS = {
   503: 'Dịch vụ dịch đang bận, thử lại sau',
   502: 'Kết quả dịch không hợp lệ, thử lại sau',
+  401: 'Mã bí mật bị thiếu hoặc sai',
   400: 'Từ hoặc câu không hợp lệ',
 };
 
@@ -15,10 +16,10 @@ async function translate(word, sentence) {
   let res;
   try {
     // A backendUrl other than localhost:8080 also needs a matching host_permissions entry.
-    const { backendUrl = DEFAULT_BACKEND } = await chrome.storage.sync.get('backendUrl');
+    const { backendUrl = DEFAULT_BACKEND, apiSecret } = await chrome.storage.sync.get(['backendUrl', 'apiSecret']);
     res = await fetch(`${backendUrl.replace(/\/+$/, '')}/api/translate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(apiSecret && { 'X-Api-Secret': apiSecret }) },
       body: JSON.stringify({ word, sentence }),
       signal: AbortSignal.timeout(20000),
     });

@@ -41,10 +41,20 @@ test('backendUrl from storage, trailing slash dropped', async () => {
   assert.equal(w.calls[0].url, 'http://host:9000/api/translate');
 });
 
+test('apiSecret from storage is sent as X-Api-Secret; no header without it', async () => {
+  const w = worker(reply(200, '{}'), { apiSecret: 's3cret' });
+  await w.send({ type: 'translate' });
+  assert.equal(w.calls[0].init.headers['X-Api-Secret'], 's3cret');
+  const none = worker(reply(200, '{}'));
+  await none.send({ type: 'translate' });
+  assert.ok(!('X-Api-Secret' in none.calls[0].init.headers));
+});
+
 test('backend statuses map to Vietnamese text; body.error (even non-string) is ignored', async () => {
   const cases = [
     [503, '{"error":"Gemini quota"}', 'Dịch vụ dịch đang bận, thử lại sau'],
     [502, '{"error":"bad"}', 'Kết quả dịch không hợp lệ, thử lại sau'],
+    [401, '{"error":"Unauthorized"}', 'Mã bí mật bị thiếu hoặc sai'],
     [400, '{"error":"blank"}', 'Từ hoặc câu không hợp lệ'],
     [500, '<html>oops', 'Lỗi máy chủ'],
     [404, '{"error":{"nested":1}}', 'Lỗi máy chủ'],
