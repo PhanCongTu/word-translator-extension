@@ -22,4 +22,4 @@ Tiện ích Chrome Manifest V3: click một từ để xem nghĩa theo câu ch�
 
 - Chữ hiển thị cho người dùng bằng tiếng Việt.
 - `README.md` song ngữ: sửa phần tiếng Việt thì sửa cả phần tiếng Anh.
-- Commit: tiếng Anh, ngắn, thể mệnh lệnh. Máy chưa cấu hình git identity; dùng `git -c user.name=word-translator-dev -c user.email=dev@localhost commit`.
+- Commit: tiếng Anh, ngắn, thể mệnh lệnh. Dùng git identity đã cấu hình trên máy, không dùng `word-translator-dev`.
