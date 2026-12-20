@@ -65,6 +65,18 @@ test('backend statuses map to Vietnamese text; body.error (even non-string) is i
   }
 });
 
+test('Gemini error code picks the message; unknown code falls back to the status', async () => {
+  const cases = [
+    [503, 'RATE_LIMIT', 'Bạn dịch quá nhiều lần trong một phút, đợi khoảng 1 phút rồi thử lại'],
+    [503, 'DAILY_QUOTA', 'Đã hết lượt dịch Gemini hôm nay, thử lại vào ngày mai'],
+    [502, 'BAD_RESPONSE', 'Gemini trả về kết quả không hợp lệ, thử lại'],
+    [503, 'SOMETHING_NEW', 'Dịch vụ dịch đang bận, thử lại sau'],
+  ];
+  for (const [status, code, error] of cases) {
+    assert.deepEqual(await worker(reply(status, JSON.stringify({ error: 'x', code }))).send({ type: 'translate' }), { ok: false, error });
+  }
+});
+
 test('2xx with unparseable body -> Lỗi máy chủ', async () => {
   assert.deepEqual(await worker(reply(200, 'nope')).send({ type: 'translate' }), { ok: false, error: 'Lỗi máy chủ' });
 });

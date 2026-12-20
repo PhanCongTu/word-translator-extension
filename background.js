@@ -5,6 +5,18 @@ const STATUS_ERRORS = {
   401: 'Mã bí mật bị thiếu hoặc sai',
   400: 'Từ hoặc câu không hợp lệ',
 };
+// "code" in the backend's error body says what went wrong with Gemini.
+const CODE_ERRORS = {
+  RATE_LIMIT: 'Bạn dịch quá nhiều lần trong một phút, đợi khoảng 1 phút rồi thử lại',
+  DAILY_QUOTA: 'Đã hết lượt dịch Gemini hôm nay, thử lại vào ngày mai',
+  INVALID_KEY: 'API key Gemini bị thiếu, sai hoặc không có quyền',
+  MODEL_NOT_FOUND: 'Model Gemini không tồn tại hoặc đã ngừng hoạt động',
+  OVERLOADED: 'Máy chủ Gemini đang quá tải, thử lại sau',
+  TIMEOUT: 'Gemini phản hồi quá chậm, thử lại sau',
+  NETWORK: 'Backend không kết nối được tới Gemini',
+  GEMINI_ERROR: 'Gemini gặp lỗi, thử lại sau',
+  BAD_RESPONSE: 'Gemini trả về kết quả không hợp lệ, thử lại',
+};
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== 'translate') return false;
@@ -27,8 +39,8 @@ async function translate(word, sentence) {
     const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
     return { ok: false, error: timedOut ? 'Quá thời gian chờ, thử lại sau' : 'Không kết nối được backend' };
   }
-  if (!res.ok) return { ok: false, error: STATUS_ERRORS[res.status] || 'Lỗi máy chủ' };
   const body = await res.json().catch(() => null);
+  if (!res.ok) return { ok: false, error: CODE_ERRORS[body?.code] || STATUS_ERRORS[res.status] || 'Lỗi máy chủ' };
   if (!body) return { ok: false, error: 'Lỗi máy chủ' };
   return { ok: true, data: body };
 }

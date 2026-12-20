@@ -62,7 +62,7 @@ Test tự động bao phủ `background.js` và `sentence.js`. Phần giao diệ
 
 ### Giao tiếp giữa các phần
 
-Content script gửi cho service worker `{ type: 'translate', word, sentence }`. Service worker gọi `POST <backendUrl>/api/translate` với `{ word, sentence }` rồi trả về `{ ok: true, data }` (JSON của backend) hoặc `{ ok: false, error }`.
+Content script gửi cho service worker `{ type: 'translate', word, sentence }`. Service worker gọi `POST <backendUrl>/api/translate` với `{ word, sentence }` rồi trả về `{ ok: true, data }` (JSON của backend) hoặc `{ ok: false, error }`. Khi Gemini lỗi, `error` được chọn theo `code` trong JSON lỗi của backend.
 
 ### Giới hạn
 
@@ -137,7 +137,7 @@ The automated tests cover `background.js` and `sentence.js`. Check the UI in `co
 
 ### Message contract
 
-The content script sends the service worker `{ type: 'translate', word, sentence }`. The service worker calls `POST <backendUrl>/api/translate` with `{ word, sentence }` and replies `{ ok: true, data }` (the backend JSON) or `{ ok: false, error }`.
+The content script sends the service worker `{ type: 'translate', word, sentence }`. The service worker calls `POST <backendUrl>/api/translate` with `{ word, sentence }` and replies `{ ok: true, data }` (the backend JSON) or `{ ok: false, error }`. When Gemini fails, `error` is picked by the `code` in the backend's error JSON.
 
 ### Limits
 

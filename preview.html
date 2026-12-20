@@ -51,7 +51,7 @@ produce important molecules, and live in a community. Scientists record every er
     getURL: (file) => file,
     sendMessage: async ({ word }) => {
       await new Promise((resolve) => setTimeout(resolve, 600)); // long enough to see the loading state
-      if (word === 'error') return { ok: false, error: 'Dịch vụ dịch đang bận, thử lại sau' };
+      if (word === 'error') return { ok: false, error: 'Bạn dịch quá nhiều lần trong một phút, đợi khoảng 1 phút rồi thử lại' };
       return { ok: true, data: SAMPLES[word.toLowerCase()] ?? w(word, 'other', '', '(chưa có dữ liệu mẫu)') };
     },
   } };
