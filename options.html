@@ -24,6 +24,13 @@
     <label for="backend">Máy chủ</label>
     <select id="backend"></select>
 
+    <h2>Dữ liệu được gửi đi</h2>
+    <p id="disclosure">Mỗi khi bạn click để dịch một từ, từ đó và câu chứa nó (tối đa 1000 ký tự) được gửi tới máy chủ ở trên, rồi tới Google Gemini để dịch. Không dùng trên trang có thông tin nhạy cảm như email hay ngân hàng. <a href="privacy.html" target="_blank">Chính sách quyền riêng tư</a></p>
+    <label class="consent">
+      <input id="consent" type="checkbox" required aria-describedby="disclosure">
+      <span>Tôi đồng ý gửi dữ liệu như trên để dịch</span>
+    </label>
+
     <button id="save" type="submit">Lưu và kiểm tra</button>
     <p id="status" role="status"></p>
   </form>

@@ -8,10 +8,16 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf8')
 
 // Loads background.js with stubbed chrome/fetch; returns a function that sends one message.
 function worker(fetchImpl, stored = {}) {
-  let listener;
+  stored = { consent: true, ...stored };
+  let listener, installed;
+  let optionsOpened = 0;
   const calls = [];
   const chrome = {
-    runtime: { onMessage: { addListener: (fn) => { listener = fn; } } },
+    runtime: {
+      onMessage: { addListener: (fn) => { listener = fn; } },
+      onInstalled: { addListener: (fn) => { installed = fn; } },
+      openOptionsPage: () => { optionsOpened++; },
+    },
     storage: { sync: { get: async () => stored } },
   };
   const fetch = async (url, init) => { calls.push({ url, init }); return fetchImpl(); };
@@ -21,7 +27,8 @@ function worker(fetchImpl, stored = {}) {
     const keepOpen = listener(msg, {}, (r) => resolve(JSON.parse(JSON.stringify(r))));
     if (!keepOpen) resolve('not handled');
   });
-  return { send, calls };
+  const install = async () => { await installed(); return optionsOpened; };
+  return { send, calls, install };
 }
 
 const reply = (status, body) => async () => new Response(body, { status });
@@ -30,9 +37,17 @@ test('200 -> ok:true with data; posts word+sentence to default backend', async (
   const data = { word: 'bank', meaning: 'bờ', partOfSpeech: 'noun', otherMeanings: [], family: [], prepositions: [], cached: false };
   const w = worker(reply(200, JSON.stringify(data)));
   assert.deepEqual(await w.send({ type: 'translate', word: 'bank', sentence: 'the bank.' }), { ok: true, data });
-  assert.equal(w.calls[0].url, 'http://localhost:8080/api/translate');
+  assert.equal(w.calls[0].url, 'https://word-translator-api.vercel.app/api/translate');
   assert.equal(w.calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(w.calls[0].init.body), { word: 'bank', sentence: 'the bank.' });
+});
+
+test('without consent nothing is sent, and installing opens the settings page', async () => {
+  const w = worker(reply(200, '{}'), { consent: false });
+  assert.deepEqual(await w.send({ type: 'translate', word: 'a', sentence: 'a' }), { ok: false, error: 'Mở Extension Options để đồng ý trước khi dịch' });
+  assert.equal(w.calls.length, 0);
+  assert.equal(await w.install(), 1);
+  assert.equal(await worker(reply(200, '{}')).install(), 0);
 });
 
 test('backendUrl from storage, trailing slash dropped', async () => {

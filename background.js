@@ -1,4 +1,4 @@
-const DEFAULT_BACKEND = 'http://localhost:8080';
+const DEFAULT_BACKEND = 'https://word-translator-api.vercel.app';
 const STATUS_ERRORS = {
   503: 'Dịch vụ dịch đang bận, thử lại sau',
   502: 'Kết quả dịch không hợp lệ, thử lại sau',
@@ -18,6 +18,12 @@ const CODE_ERRORS = {
   BAD_RESPONSE: 'Gemini trả về kết quả không hợp lệ, thử lại',
 };
 
+// Nothing is sent before the user agrees on the settings page, so bring them there.
+chrome.runtime.onInstalled.addListener(async () => {
+  const { consent } = await chrome.storage.sync.get('consent');
+  if (!consent) chrome.runtime.openOptionsPage();
+});
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'translate') translate(msg.word, msg.sentence).then(sendResponse);
   else if (msg?.type === 'check') check().then(sendResponse);
@@ -34,8 +40,9 @@ async function check() {
 async function translate(word, sentence) {
   let res;
   try {
-    // A backendUrl other than localhost:8080 also needs a matching host_permissions entry.
-    const { backendUrl = DEFAULT_BACKEND, apiSecret } = await chrome.storage.sync.get(['backendUrl', 'apiSecret']);
+    // A backendUrl other than DEFAULT_BACKEND also needs a matching host_permissions entry.
+    const { backendUrl = DEFAULT_BACKEND, apiSecret, consent } = await chrome.storage.sync.get(['backendUrl', 'apiSecret', 'consent']);
+    if (!consent) return { ok: false, error: 'Mở Extension Options để đồng ý trước khi dịch' };
     res = await fetch(`${backendUrl.replace(/\/+$/, '')}/api/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(apiSecret && { 'X-Api-Secret': apiSecret }) },

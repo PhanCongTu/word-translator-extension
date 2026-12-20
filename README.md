@@ -30,14 +30,16 @@ Cách dùng:
 | `background.js` | Service worker gọi backend |
 | `popup.css` | Giao diện nhãn và popup |
 | `menu.html`, `menu.css`, `menu.js` | Popup của biểu tượng trên thanh công cụ: công tắc bật/tắt và link tới trang cài đặt |
-| `options.html`, `options.css`, `options.js` | Trang cài đặt: mã bí mật và máy chủ |
+| `options.html`, `options.css`, `options.js` | Trang cài đặt: mã bí mật, máy chủ và đồng ý gửi dữ liệu |
+| `privacy.html` | Chính sách quyền riêng tư, dùng cả trong tiện ích và trên web |
+| `STORE.md` | Các bước và nội dung điền khi đăng Chrome Web Store |
 | `preview.html` | Trang xem thử với dữ liệu mẫu |
 
 ### Cách chạy
 
-1. Chạy backend theo README của repo `backend` (`http://localhost:8080`), hoặc dùng bản đã deploy trên Vercel.
+1. Mặc định tiện ích dùng backend trên Vercel. Muốn dùng backend trên máy, chạy theo README của repo `backend` và thêm `"http://localhost:8080/*"` vào `host_permissions` trong `manifest.json` (không đưa vào bản nộp lên Store).
 2. Mở `chrome://extensions`, bật Developer mode, bấm "Load unpacked" và chọn thư mục này.
-3. Bấm biểu tượng Word Translator trên thanh công cụ (có thể nằm trong nút hình mảnh ghép), rồi bấm "Extension Options" để mở trang cài đặt. Nhập mã bí mật, chọn máy chủ, bấm "Lưu và kiểm tra".
+3. Trang cài đặt tự mở khi cài lần đầu; sau này mở bằng biểu tượng Word Translator trên thanh công cụ (có thể nằm trong nút hình mảnh ghép), rồi "Extension Options". Nhập mã bí mật, chọn máy chủ, đánh dấu đồng ý gửi dữ liệu, bấm "Lưu và kiểm tra".
 4. Tải lại các tab đang mở rồi click vào một từ.
 
 Sau khi sửa code, bấm nút tải lại của tiện ích trong `chrome://extensions`, rồi tải lại tab.
@@ -105,14 +107,16 @@ How to use it:
 | `background.js` | Service worker that calls the backend |
 | `popup.css` | Styles for the tips and popup |
 | `menu.html`, `menu.css`, `menu.js` | Toolbar icon popup: on/off switch and link to the settings page |
-| `options.html`, `options.css`, `options.js` | Settings page: secret key and backend |
+| `options.html`, `options.css`, `options.js` | Settings page: secret key, backend and consent to send data |
+| `privacy.html` | Privacy policy, used both in the extension and on the web |
+| `STORE.md` | Steps and form answers for the Chrome Web Store (Vietnamese) |
 | `preview.html` | Preview page with sample data |
 
 ### Run
 
-1. Start the backend as described in the `backend` README (`http://localhost:8080`), or use the one deployed on Vercel.
+1. The extension uses the backend on Vercel by default. For a local one, start it as described in the `backend` README and add `"http://localhost:8080/*"` to `host_permissions` in `manifest.json` (leave it out of the Store build).
 2. Open `chrome://extensions`, enable Developer mode, click "Load unpacked" and pick this folder.
-3. Click the Word Translator icon in the toolbar (it may be behind the puzzle-piece button), then "Extension Options" to open the settings page. Enter the secret key, choose the backend and press "Lưu và kiểm tra" (save and check).
+3. The settings page opens by itself on first install; later, click the Word Translator icon in the toolbar (it may be behind the puzzle-piece button), then "Extension Options". Enter the secret key, choose the backend, tick the consent box and press "Lưu và kiểm tra" (save and check).
 4. Reload open tabs, then click a word.
 
 After changing the code, press the extension's reload button on `chrome://extensions`, then reload the tab.
