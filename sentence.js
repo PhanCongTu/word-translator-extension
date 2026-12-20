@@ -49,6 +49,11 @@ function wordAt(text, offset) {
   return picked && { word: picked.word, start: seg.index + picked.offset };
 }
 
+// All of text in order as { text, picked }; picked is wordAt's result, null between words.
+function splitWords(text) {
+  return Array.from(SEGMENTER.segment(text), ({ segment, index }) => ({ text: segment, picked: wordAt(text, index) }));
+}
+
 const POS = {
   noun: 'n', verb: 'v', adjective: 'adj', adverb: 'adv', pronoun: 'pron', preposition: 'prep',
   conjunction: 'conj', determiner: 'det', interjection: 'interj', numeral: 'num',
@@ -83,4 +88,4 @@ function spreadRow(boxes, min, max, gap) {
   return groups.flatMap((g) => g.offsets.map((o) => g.left + o));
 }
 
-if (typeof module !== 'undefined') module.exports = { extractSentence, pickWord, wordAt, posLabel, spreadRow };
+if (typeof module !== 'undefined') module.exports = { extractSentence, pickWord, wordAt, splitWords, posLabel, spreadRow };

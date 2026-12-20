@@ -15,6 +15,7 @@ Cách dùng:
 - **Di chuột vào một từ:** từ có khung xanh nhạt.
 - **Click vào từ:** khung đậm hơn, một nhãn nhỏ phía trên hiện loại từ, IPA và nghĩa. Các dòng của đoạn văn giãn ra để nhãn không che chữ. Click lần nữa để tắt.
 - **Di chuột vào từ đã click:** popup đầy đủ hiện ở góc trên bên phải, có thêm nghĩa khác, họ từ và giới từ đi kèm. Mỗi loại từ có một màu riêng.
+- **Từ trong liên kết:** di chuột vào liên kết, một khung chứa toàn bộ chữ của nó hiện ra; click từ trong khung như bình thường. Rời chuột khỏi liên kết và khung thì khung đóng, nhãn nghĩa vẫn ở lại phía trên từ. Click thẳng vào liên kết vẫn mở trang.
 - **Bật/tắt:** bấm biểu tượng trên thanh công cụ và gạt công tắc. Có hiệu lực ngay ở mọi tab đang mở; khi tắt, các từ đã click cũng được bỏ khỏi trang.
 
 ### Công nghệ
@@ -60,7 +61,7 @@ node --test
 
 (`node --test test` bị lỗi trên Node 24.)
 
-Test tự động bao phủ `background.js` và `sentence.js`. Phần giao diện trong `content.js` kiểm tra bằng tay qua `preview.html`: thử hover, click, click lại, và click từ "error" để xem trạng thái lỗi.
+Test tự động bao phủ `background.js` và `sentence.js`. Phần giao diện trong `content.js` kiểm tra bằng tay qua `preview.html`: thử hover, click, click lại, di chuột vào liên kết, và click từ "error" để xem trạng thái lỗi.
 
 ### Giao tiếp giữa các phần
 
@@ -70,7 +71,7 @@ Content script gửi cho service worker `{ type: 'translate', word, sentence }`.
 
 - Từ tối đa 64 ký tự, câu tối đa 1000 ký tự (`sentence.js`), khớp với backend.
 - Request hết hạn sau 20 giây.
-- Bỏ qua từ trong liên kết, nút, ô nhập, vùng soạn thảo và mọi chỗ có con trỏ dạng bàn tay, để chúng hoạt động bình thường.
+- Bỏ qua từ trong nút, ô nhập, vùng soạn thảo và mọi chỗ có con trỏ dạng bàn tay, để chúng hoạt động bình thường. Từ trong liên kết chỉ chọn được qua khung chữ.
 - Từ có gạch nối được tính là nhiều từ; từ bị chia bởi thẻ HTML (`<b>b</b>ank`) được tính theo từng phần.
 - Chưa hỗ trợ shadow DOM và iframe.
 - Câu chỉ được tách theo `. ! ?` và xuống dòng.
@@ -92,6 +93,7 @@ How to use it:
 - **Hover a word:** it gets a light blue frame.
 - **Click it:** the frame turns darker and a small tip above the word shows its part of speech, IPA and meaning. The lines of the paragraph spread so the tip does not cover text. Click again to dismiss.
 - **Hover a clicked word:** the full popup shows in the top-right corner, adding other meanings, the word family and prepositions. Each part of speech has its own colour.
+- **Words in a link:** hover the link and a box with all of its text opens; click words in the box as usual. The box closes when the pointer leaves both the link and the box, while the tip stays above the word. Clicking the link itself still opens it.
 - **Turn it on or off:** click the toolbar icon and flip the switch. It applies at once in every open tab; turning it off also clears the words you clicked.
 
 ### Tech stack
@@ -137,7 +139,7 @@ node --test
 
 (`node --test test` fails on Node 24.)
 
-The automated tests cover `background.js` and `sentence.js`. Check the UI in `content.js` by hand with `preview.html`: hover, click, click again, and click the word "error" to see the error state.
+The automated tests cover `background.js` and `sentence.js`. Check the UI in `content.js` by hand with `preview.html`: hover, click, click again, hover the link, and click the word "error" to see the error state.
 
 ### Message contract
 
@@ -147,7 +149,7 @@ The content script sends the service worker `{ type: 'translate', word, sentence
 
 - Words are capped at 64 chars and sentences at 1000 chars (`sentence.js`), matching the backend.
 - Requests time out after 20 s.
-- Words in links, buttons, inputs, editable text and anything with a pointer cursor are ignored, so those keep working normally.
+- Words in buttons, inputs, editable text and anything with a pointer cursor are ignored, so those keep working normally. Words in links can only be picked in the link's box.
 - Hyphenated words count as separate words; a word split across tags (`<b>b</b>ank`) is seen as its parts.
 - Shadow DOM and iframes are not supported.
 - Sentences are split on `. ! ?` and newlines only.

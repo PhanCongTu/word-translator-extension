@@ -1,9 +1,15 @@
 // Hover a word -> light frame; click it -> darker frame plus a small tip above it, both staying
 // until the word is clicked again. Hovering a clicked word shows the full popup in the corner.
-// extractSentence / wordAt / posLabel / spreadRow come from sentence.js (listed first in the manifest).
+// Clicking a link navigates, so hovering one opens a box with a copy of its text to click instead.
+// extractSentence / wordAt / splitWords / posLabel / spreadRow come from sentence.js (listed first in the manifest).
 (() => {
   const TIP_SPACE = 26; // .tip height in popup.css (24px) + 2px for the frame's edge
-  let host, popup, hoverFrame;
+  const LINK_DELAY = 250; // ms; time to cross from the link to its box, and no flicker when passing over links
+  let host, popup, hoverFrame, linkBox;
+  let shownLink = null; // link whose text is in linkBox
+  let nextLink = null; // link linkBox should show once linkTimer fires; null = close
+  let linkTimer;
+  const linkWords = new Map(); // word element in linkBox -> Range of that word in the link itself
   let mouse = null; // last pointer position {x, y}, null when outside the page
   let queued = false;
   let enabled = false; // the switch in menu.html; off until the stored value is read
@@ -40,6 +46,7 @@
       else placeFrame(entry.frame, range);
     }
     placeTips();
+    updateLinkBox();
     const range = mouse && wordRangeAt(mouse.x, mouse.y);
     const entry = range && pinned.get(pinnedLike(range));
     if (range && !entry) {
@@ -47,6 +54,77 @@
       placeFrame(hoverFrame, range);
     } else if (hoverFrame) hoverFrame.hidden = true;
     setHovered(entry || null);
+  }
+
+  // Open the box of the link under the pointer; keep it while the pointer is on the link or the box.
+  function updateLinkBox() {
+    const link = linkAtPointer();
+    if (link !== nextLink) {
+      nextLink = link;
+      clearTimeout(linkTimer);
+      if (link !== shownLink) linkTimer = setTimeout(showLink, LINK_DELAY, link);
+    }
+    for (const [e, range] of linkWords) e.classList.toggle('pinned', !!pinnedLike(range));
+  }
+
+  function linkAtPointer() {
+    if (!mouse || !enabled || !chrome.runtime?.id) return null;
+    const target = document.elementFromPoint(mouse.x, mouse.y);
+    if (target && target === host) return shownLink; // the box is the only part that takes the pointer
+    return isEditable(target) ? null : target?.closest('a[href], [role="link"]') ?? null;
+  }
+
+  function showLink(link) {
+    shownLink = link;
+    linkWords.clear();
+    if (link) {
+      ensureHost();
+      linkBox.replaceChildren(...linkText(link));
+    }
+    if (linkBox) linkBox.hidden = !linkWords.size;
+    if (linkWords.size) placeLinkBox(link);
+    queueUpdate();
+  }
+
+  // Copy of the link's visible text, one element per word, registered in linkWords.
+  function linkText(link) {
+    const out = [];
+    const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let block = null;
+    for (let node; (node = walker.nextNode());) {
+      if (node.nodeName === 'BR') out.push(' ');
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      const all = document.createRange();
+      all.selectNodeContents(node);
+      if (!all.getClientRects().length) continue; // not rendered
+      if (block !== (block = blockOf(node))) out.push(' ');
+      for (const { text, picked } of splitWords(node.data)) {
+        if (!picked) { out.push(text); continue; }
+        const range = document.createRange();
+        range.setStart(node, picked.start);
+        range.setEnd(node, picked.start + picked.word.length);
+        const e = el('span', 'link-word', text);
+        linkWords.set(e, range);
+        out.push(e);
+      }
+    }
+    return out;
+  }
+
+  // Right under the hovered line of the link, else above it (leaving room for a tip), else by the pointer.
+  function placeLinkBox(link) {
+    const margin = 8;
+    const { x, y } = mouse ?? { x: 0, y: 0 };
+    const line = [...link.getClientRects()].find((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+      ?? link.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = linkBox;
+    const maxTop = window.innerHeight - margin - height;
+    let top = line.bottom;
+    if (top > maxTop) top = line.top - TIP_SPACE - height;
+    if (top < 0) top = Math.min(y + 16, maxTop);
+    const maxLeft = document.documentElement.clientWidth - margin - width;
+    linkBox.style.top = `${top}px`;
+    linkBox.style.left = `${Math.max(margin, Math.min(line.left, maxLeft))}px`;
   }
 
   function setHovered(entry) {
@@ -159,6 +237,10 @@
     if (!enabled) return null;
     if (!chrome.runtime?.id) return null; // extension reloaded: this orphaned script stays quiet
     const target = document.elementFromPoint(x, y);
+    if (target && target === host) {
+      const range = linkWords.get(host.shadow.elementFromPoint(x, y));
+      return range && !range.collapsed && range.startContainer.isConnected ? range : null;
+    }
     if (!target || isEditable(target) || isInteractive(target)) return null;
     const caret = document.caretRangeFromPoint(x, y);
     const node = caret?.startContainer;
@@ -220,7 +302,9 @@
       hoverFrame.hidden = true;
       popup = el('div', 'popup');
       popup.hidden = true;
-      host.shadow.append(link, hoverFrame, popup);
+      linkBox = el('div', 'link-box');
+      linkBox.hidden = true;
+      host.shadow.append(link, hoverFrame, linkBox, popup);
     }
     if (!host.isConnected) document.documentElement.append(host);
   }

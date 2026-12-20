@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { extractSentence, pickWord, wordAt, posLabel, spreadRow } = require('../sentence.js');
+const { extractSentence, pickWord, wordAt, splitWords, posLabel, spreadRow } = require('../sentence.js');
 
 // Calls extractSentence for the first occurrence of `word` in `text`.
 function around(text, word, from = 0) {
@@ -94,6 +94,15 @@ test('wordAt finds the word covering an offset', () => {
 
 test('wordAt is null on spaces, punctuation and out-of-range offsets', () => {
   for (const offset of [-1, 2, 3, 7, 99]) assert.equal(wordAt('Hi, you', offset), null);
+});
+
+test('splitWords keeps all the text and gives the position of each word', () => {
+  const text = ' Read "more", now';
+  const parts = splitWords(text);
+  assert.equal(parts.map((p) => p.text).join(''), text);
+  assert.deepEqual(parts.filter((p) => p.picked).map((p) => p.picked), [
+    { word: 'Read', start: 1 }, { word: 'more', start: 7 }, { word: 'now', start: 14 },
+  ]);
 });
 
 test('posLabel abbreviates known parts of speech only', () => {

@@ -16,7 +16,7 @@
   background: rgba(59, 130, 246, 0.2);
 }
 
-/* pointer-events: none on everything, so nothing here can cover a word and steal its hover. */
+/* pointer-events: none on everything but .link-box, so nothing here can cover a word and steal its hover. */
 .tip {
   position: absolute;
   box-sizing: border-box;
@@ -64,6 +64,42 @@
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+/* Text of the hovered link. Tips (later in the page, same z-index) stay on top of it. */
+.link-box {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 16px));
+  max-height: 40vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px;
+  background: #fff;
+  color: #1f2328;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.link-word {
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.link-word:hover {
+  background: rgba(147, 197, 253, 0.2);
+  box-shadow: 0 0 0 1.5px #93c5fd;
+}
+
+.link-word.pinned {
+  background: rgba(59, 130, 246, 0.2);
+  box-shadow: 0 0 0 1.5px #3b82f6;
 }
 
 .item {
