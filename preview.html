@@ -46,7 +46,7 @@ produce important molecules, and live in a community. Scientists record every er
     ], prepositions: [] },
   };
   // Stand-in for the extension API that content.js uses.
-  window.chrome = { runtime: {
+  window.chrome = { storage: { local: { get: async (defaults) => defaults, onChanged: { addListener() {} } } }, runtime: {
     id: 'preview',
     getURL: (file) => file,
     sendMessage: async ({ word }) => {

@@ -15,6 +15,7 @@ Cách dùng:
 - **Di chuột vào một từ:** từ có khung xanh nhạt.
 - **Click vào từ:** khung đậm hơn, một nhãn nhỏ phía trên hiện loại từ, IPA và nghĩa. Các dòng của đoạn văn giãn ra để nhãn không che chữ. Click lần nữa để tắt.
 - **Di chuột vào từ đã click:** popup đầy đủ hiện ở góc trên bên phải, có thêm nghĩa khác, họ từ và giới từ đi kèm. Mỗi loại từ có một màu riêng.
+- **Bật/tắt:** bấm biểu tượng trên thanh công cụ và gạt công tắc. Có hiệu lực ngay ở mọi tab đang mở; khi tắt, các từ đã click cũng được bỏ khỏi trang.
 
 ### Công nghệ
 
@@ -28,25 +29,24 @@ Cách dùng:
 | `sentence.js` | Các hàm thuần: tách từ, tách câu, xếp vị trí nhãn |
 | `background.js` | Service worker gọi backend |
 | `popup.css` | Giao diện nhãn và popup |
+| `menu.html`, `menu.css`, `menu.js` | Popup của biểu tượng trên thanh công cụ: công tắc bật/tắt và link tới trang cài đặt |
+| `options.html`, `options.css`, `options.js` | Trang cài đặt: mã bí mật và máy chủ |
 | `preview.html` | Trang xem thử với dữ liệu mẫu |
 
 ### Cách chạy
 
-1. Chạy backend theo README của repo `backend` (mặc định `http://localhost:8080`).
+1. Chạy backend theo README của repo `backend` (`http://localhost:8080`), hoặc dùng bản đã deploy trên Vercel.
 2. Mở `chrome://extensions`, bật Developer mode, bấm "Load unpacked" và chọn thư mục này.
-3. Tải lại các tab đang mở rồi click vào một từ.
+3. Bấm biểu tượng Word Translator trên thanh công cụ (có thể nằm trong nút hình mảnh ghép), rồi bấm "Extension Options" để mở trang cài đặt. Nhập mã bí mật, chọn máy chủ, bấm "Lưu và kiểm tra".
+4. Tải lại các tab đang mở rồi click vào một từ.
 
 Sau khi sửa code, bấm nút tải lại của tiện ích trong `chrome://extensions`, rồi tải lại tab.
 
 **Xem thử không cần backend:** mở `preview.html` bằng Chrome, không cần cài tiện ích.
 
-**Dùng backend khác:** thêm địa chỉ vào `host_permissions` trong `manifest.json`, tải lại tiện ích, rồi bấm "service worker" của tiện ích trong `chrome://extensions` và chạy trong console:
+**Dùng backend khác:** thêm địa chỉ vào `host_permissions` trong `manifest.json`, tải lại tiện ích, rồi chọn địa chỉ đó trong trang cài đặt.
 
-```js
-chrome.storage.sync.set({ backendUrl: 'https://example.com', apiSecret: '...' })
-```
-
-`apiSecret` phải trùng với `API_SECRET` của backend; bỏ đi nếu backend không đặt mã.
+Mã bí mật phải trùng với `API_SECRET` của backend; để trống nếu backend không đặt mã. Mã được lưu trong `chrome.storage.sync`, nên Chrome có thể đồng bộ nó sang máy khác dùng cùng tài khoản.
 
 ### Kiểm thử
 
@@ -90,6 +90,7 @@ How to use it:
 - **Hover a word:** it gets a light blue frame.
 - **Click it:** the frame turns darker and a small tip above the word shows its part of speech, IPA and meaning. The lines of the paragraph spread so the tip does not cover text. Click again to dismiss.
 - **Hover a clicked word:** the full popup shows in the top-right corner, adding other meanings, the word family and prepositions. Each part of speech has its own colour.
+- **Turn it on or off:** click the toolbar icon and flip the switch. It applies at once in every open tab; turning it off also clears the words you clicked.
 
 ### Tech stack
 
@@ -103,25 +104,24 @@ How to use it:
 | `sentence.js` | Pure helpers: find the word, extract the sentence, position tips |
 | `background.js` | Service worker that calls the backend |
 | `popup.css` | Styles for the tips and popup |
+| `menu.html`, `menu.css`, `menu.js` | Toolbar icon popup: on/off switch and link to the settings page |
+| `options.html`, `options.css`, `options.js` | Settings page: secret key and backend |
 | `preview.html` | Preview page with sample data |
 
 ### Run
 
-1. Start the backend as described in the `backend` README (default `http://localhost:8080`).
+1. Start the backend as described in the `backend` README (`http://localhost:8080`), or use the one deployed on Vercel.
 2. Open `chrome://extensions`, enable Developer mode, click "Load unpacked" and pick this folder.
-3. Reload open tabs, then click a word.
+3. Click the Word Translator icon in the toolbar (it may be behind the puzzle-piece button), then "Extension Options" to open the settings page. Enter the secret key, choose the backend and press "Lưu và kiểm tra" (save and check).
+4. Reload open tabs, then click a word.
 
 After changing the code, press the extension's reload button on `chrome://extensions`, then reload the tab.
 
 **Preview without the backend:** open `preview.html` in Chrome; the extension does not need to be installed.
 
-**Use another backend:** add its address to `host_permissions` in `manifest.json` and reload the extension, then click "service worker" under it on `chrome://extensions` and run this in the console:
+**Use another backend:** add its address to `host_permissions` in `manifest.json` and reload the extension, then choose it on the settings page.
 
-```js
-chrome.storage.sync.set({ backendUrl: 'https://example.com', apiSecret: '...' })
-```
-
-`apiSecret` must match the backend's `API_SECRET`; leave it out if the backend has none.
+The secret key must match the backend's `API_SECRET`; leave it empty if the backend has none. It is kept in `chrome.storage.sync`, so Chrome may sync it to other machines on the same account.
 
 ### Test
 

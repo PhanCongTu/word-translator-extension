@@ -6,6 +6,7 @@
   let host, popup, hoverFrame;
   let mouse = null; // last pointer position {x, y}, null when outside the page
   let queued = false;
+  let enabled = false; // the switch in menu.html; off until the stored value is read
   let hovered = null; // pinned entry under the pointer; the popup shows it
   const pinned = new Map(); // Range of a clicked word -> { word, block, frame, tip, res }; no res = loading
   const spaced = new Map(); // block whose lines we spread -> { count of pinned words, restore() }
@@ -15,6 +16,17 @@
   document.addEventListener('scroll', queueUpdate, true); // capture: also catches inner scrollers
   window.addEventListener('resize', queueUpdate);
   document.addEventListener('click', onClick, true);
+
+  chrome.storage.local.get({ enabled: true }).then((stored) => setEnabled(stored.enabled));
+  chrome.storage.local.onChanged.addListener((changes) => {
+    if (changes.enabled) setEnabled(changes.enabled.newValue !== false);
+  });
+
+  function setEnabled(on) {
+    enabled = on;
+    if (!on) for (const range of [...pinned.keys()]) unpin(range); // also gives the page its line spacing back
+    queueUpdate();
+  }
 
   function queueUpdate() {
     if (queued) return;
@@ -144,6 +156,7 @@
 
   // Range of the translatable word under a viewport point, or null.
   function wordRangeAt(x, y) {
+    if (!enabled) return null;
     if (!chrome.runtime?.id) return null; // extension reloaded: this orphaned script stays quiet
     const target = document.elementFromPoint(x, y);
     if (!target || isEditable(target) || isInteractive(target)) return null;

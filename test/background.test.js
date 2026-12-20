@@ -96,6 +96,16 @@ test('network failure -> Vietnamese connection error', async () => {
   assert.deepEqual(await w.send({ type: 'translate' }), { ok: false, error: 'Không kết nối được backend' });
 });
 
+test('check: 400 for the blank word means the secret passed; other failures are reported', async () => {
+  const w = worker(reply(400, '{"error":"Invalid request"}'), { apiSecret: 's3cret' });
+  assert.deepEqual(await w.send({ type: 'check' }), { ok: true });
+  assert.equal(w.calls[0].init.headers['X-Api-Secret'], 's3cret');
+  assert.deepEqual(JSON.parse(w.calls[0].init.body), { word: '', sentence: '' });
+  assert.deepEqual(await worker(reply(401, '{}')).send({ type: 'check' }), { ok: false, error: 'Mã bí mật bị thiếu hoặc sai' });
+  const down = worker(async () => { throw new TypeError('Failed to fetch'); });
+  assert.deepEqual(await down.send({ type: 'check' }), { ok: false, error: 'Không kết nối được backend' });
+});
+
 test('other message types are not handled', async () => {
   assert.equal(await worker(reply(200, '{}')).send({ type: 'other' }), 'not handled');
 });

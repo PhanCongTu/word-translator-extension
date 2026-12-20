@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt - Word Translator</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+  <h1>Cài đặt Word Translator</h1>
+  <p class="hint">Chỉ cần nhập một lần trên mỗi máy.</p>
+
+  <form id="form">
+    <label for="secret">Mã bí mật (API secret key)</label>
+    <div class="row">
+      <input id="secret" type="password" autocomplete="off" spellcheck="false" autofocus
+        pattern="\s*[!-~]*\s*" title="Mã chỉ gồm chữ không dấu, số và ký hiệu, không có khoảng trắng ở giữa"
+        aria-describedby="secret-hint">
+      <button id="toggle" type="button" aria-controls="secret">Hiện mã</button>
+    </div>
+    <p id="secret-hint" class="hint">Trùng với <code>API_SECRET</code> của backend. Để trống nếu backend không đặt mã.</p>
+
+    <label for="backend">Máy chủ</label>
+    <select id="backend"></select>
+
+    <button id="save" type="submit">Lưu và kiểm tra</button>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

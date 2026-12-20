@@ -19,10 +19,17 @@ const CODE_ERRORS = {
 };
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (msg?.type !== 'translate') return false;
-  translate(msg.word, msg.sentence).then(sendResponse);
+  if (msg?.type === 'translate') translate(msg.word, msg.sentence).then(sendResponse);
+  else if (msg?.type === 'check') check().then(sendResponse);
+  else return false;
   return true; // keep the channel open for the async sendResponse
 });
+
+// The backend checks the secret first, then rejects the blank word with 400 before calling Gemini: costs no quota.
+async function check() {
+  const res = await translate('', '');
+  return res.error === STATUS_ERRORS[400] ? { ok: true } : res;
+}
 
 async function translate(word, sentence) {
   let res;
